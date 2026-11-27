@@ -7,6 +7,7 @@ db:        ## рапорты -> DuckDB и SQL-витрины
 
 report:    ## графики и CSV для BI
 	PYTHONPATH=src uv run python src/volve/report.py
+	PYTHONPATH=src uv run python src/volve/scenario.py
 
 notebook:  ## собрать и выполнить ноутбук
 	uv run python notebooks/build_notebook.py
