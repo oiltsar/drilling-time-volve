@@ -41,7 +41,7 @@ def add_stages(reports, ops):
     o = ops.merge(r[["report_id", "campaign"]], on="report_id")
     planned = o[o.activity_group != "interruption"]
     dominant = (planned.groupby(["wellbore", "campaign", "activity_group"]).hours.sum().reset_index()
-                .sort_values("hours").groupby(["wellbore", "campaign"]).tail(1))
+                .sort_values(["hours", "activity_group"], kind="mergesort").groupby(["wellbore", "campaign"]).tail(1))
     dominant["stage"] = dominant.activity_group.map(STAGE)
     o = o.merge(dominant[["wellbore", "campaign", "stage"]], on=["wellbore", "campaign"], how="left")
     o["stage"] = o.stage.fillna("строительство")

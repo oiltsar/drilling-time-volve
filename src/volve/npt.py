@@ -214,8 +214,10 @@ def add_npt(ops):
 def events(ops):
     """События НПВ: одна строка на событие, вид и причина — по наибольшему времени внутри события."""
     n = ops[ops.time_class == "npt"]
-    top = (n.groupby(["event", "npt_kind", "npt_cause"]).hours.sum().reset_index()
-           .sort_values("hours").groupby("event").tail(1).set_index("event")[["npt_kind", "npt_cause"]])
+    # при равном времени — причина, которая началась раньше (устойчивая сортировка, результат воспроизводим)
+    top = (n.groupby(["event", "npt_kind", "npt_cause"]).agg(hours=("hours", "sum"), t0=("t_start", "min")).reset_index()
+           .sort_values(["event", "hours", "t0"], ascending=[True, False, True], kind="mergesort")
+           .groupby("event").head(1).set_index("event")[["npt_kind", "npt_cause"]])
     first = n.sort_values("t_start").groupby("event").first()
     longest = n.loc[n.groupby("event").hours.idxmax()].set_index("event").comment
     ev = pd.DataFrame({

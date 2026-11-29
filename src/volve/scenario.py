@@ -257,7 +257,10 @@ STEP_LABEL = ["факт", "ППР и разбор\nотказов", "надст�
 
 
 def _h(x):
-    return f"{x:,.0f}".replace(",", "\u202f")
+    """Целые часы с округлением половины вверх: 4 782,5 → 4 783, чтобы подписи водопада сходились."""
+    from decimal import Decimal, ROUND_HALF_UP
+    n = int(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return f"{n:,}".replace(",", "\u202f")
 
 
 def fig_waterfall(t, fact_npt, fact_wow):

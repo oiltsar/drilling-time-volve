@@ -1,4 +1,5 @@
 """Графики отчёта. Каждый возвращает fig; заголовок графика — вывод."""
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -12,6 +13,16 @@ PROGRAMS = ["бурение 2007–2009", "бурение 2013–2014", "КРС 
 
 def _pct(x):
     return f"{x:.1f}".replace(".", ",") + "%"
+
+
+def _plural(n, one, few, many):
+    """Русское окончание: 1 отказ, 2 отказа, 5 отказов."""
+    n = abs(int(n))
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
 
 
 def _num(x, digits=0):
@@ -129,7 +140,7 @@ def repeats_timeline(ops, events, top=7):
         e = ev[ev.npt_cause == r.npt_cause]
         ax.scatter(e.day, [i] * len(e), s=np.clip(e.hours, 0.5, None) * 6, color=ACCENT if i == len(rep) - 1 else GREY,
                    alpha=0.55, linewidths=0)
-        ax.text(clock.max() * 1.01, i, f"{r.events} отказов · {_num(r.hours)} ч", va="center", fontsize=9)
+        ax.text(clock.max() * 1.01, i, f"{r.events} {_plural(r.events, 'отказ', 'отказа', 'отказов')} · {_num(r.hours)} ч", va="center", fontsize=9)
     ax.set_yticks(range(len(rep)), rep.npt_cause[::-1])
     year_start = dev.groupby(dev.t_start.dt.year).t_start.min()
     busy = dev.groupby(dev.t_start.dt.year).hours.sum() / 24 >= 60
@@ -137,7 +148,9 @@ def repeats_timeline(ops, events, top=7):
     ax.set_xticks([t for t, _ in shown], [str(y) for _, y in shown], fontsize=9)
     ax.set_xlabel("наработка станка; отмечено начало работ в годы, когда станок отработал больше 60 суток", fontsize=9)
     ax.set_xlim(0, clock.max() * 1.01)
-    ax.set_title("Одни и те же узлы отказывают из года в год: трубный манипулятор — 224 раза за девять лет\n", fontsize=12)
+    lead = rep.iloc[0]
+    ax.set_title(f"Одни и те же узлы отказывают из года в год: {lead.npt_cause.split(' и ')[0].lower()} — "
+                 f"{lead.events} {_plural(lead.events, 'раз', 'раза', 'раз')} за девять лет\n", fontsize=12)
     ax.text(0, 1.03, "Каждая точка — событие НПВ, площадь точки — часы. СПБУ Mærsk Inspirer, 2007–2016",
             transform=ax.transAxes, fontsize=9, color=WARN)
     return fig
@@ -154,6 +167,8 @@ def rates(ops, events, causes):
     periods = ["бурение 2007–2009", "бурение 2013–2014", "ликвидация 2016"]
     for ax, cause in zip(axes, causes):
         r = A.failure_rate(dev, ev, cause, periods)["НПВ, ч на 1000 ч"]
+        if cause == "трубный манипулятор и ключи":
+            manip_2016 = r.iloc[2]
         worse = r.iloc[1] > r.iloc[0]
         ax.bar(range(3), r, color=[GREY, ACCENT if worse else WARN, GREY], width=0.7)
         for i, v in enumerate(r):
@@ -161,9 +176,9 @@ def rates(ops, events, causes):
         ax.set_xticks(range(3), short, fontsize=9)
         ax.set_title(titles.get(cause, cause), fontsize=10, fontweight="normal")
         ax.yaxis.set_visible(False)
-    fig.suptitle("Снижение видно только по трубному манипулятору, и к 2016 году отказы вернулись", x=0.01, ha="left", fontsize=12,
+    fig.suptitle(f"У манипулятора и насосов НПВ снизилось, у верхнего привода и ПВО выросло; в 2016-м манипулятор вернулся к {manip_2016:.0f} ч", x=0.01, ha="left", fontsize=12,
                  fontweight="bold", y=1.08)
-    fig.text(0.01, 0.98, "Часы НПВ узла на 1000 часов работы станка: бурение 2007–2009, бурение 2013–2014, ликвидация 2016. Оранжевый — стало хуже",
+    fig.text(0.01, 0.98, "Часы НПВ узла на 1000 часов работы станка: бурение 2007–2009, бурение 2013–2014, ликвидация 2016. Оранжевый — стало хуже, тёмный — лучше",
              fontsize=9, color=WARN)
     return fig
 
@@ -176,8 +191,9 @@ def plan(plan_df):
     ax.bar(x, p.fact, color=[GREY if w else ACCENT for w in p.within], width=0.65)
     ax.step(np.r_[x - 0.5, x[-1] + 0.5], np.r_[p.p80, p.p80.iloc[-1]], where="post", color=INK, lw=1.4)
     ax.step(np.r_[x - 0.5, x[-1] + 0.5], np.r_[p.p50, p.p50.iloc[-1]], where="post", color=INK, lw=1, ls=(0, (2, 2)))
+    halo = [pe.withStroke(linewidth=3, foreground=ax.get_facecolor())]
     for i, v in enumerate(p.fact):
-        ax.text(i, v + 1, f"{v:.0f}", ha="center", fontsize=9)
+        ax.text(i, v + 1, f"{v:.0f}", ha="center", fontsize=9, zorder=4, path_effects=halo)
     ax.text(len(p) - 0.45, p.p80.iloc[-1], "граница P80", fontsize=8.5, va="center")
     ax.text(len(p) - 0.45, p.p50.iloc[-1], "ожидание P50", fontsize=8.5, va="center")
     ax.set_xticks(x, [w.replace("15/9-", "") for w in p.wellbore], rotation=45, ha="right", fontsize=8.5)
@@ -199,14 +215,19 @@ def risk(risk_df, n_wells, label_top=8):
     ax.scatter(top.probability.head(3) * 100, top.p50.head(3), s=top.expected_h.head(3) * 28 + 12, color=ACCENT, alpha=0.8, linewidths=0)
     short = {"крепление: негерметичность, недоспуск, повторный спуск": "брак при креплении",
              "энергетика, гидравлика, системы управления": "энергетика и управление",
-             "оборудование крепления и заканчивания": "оборудование крепления"}
-    offsets = {"насосы и циркуляционная система": (14, -4, "left"), "ГИС и канатная техника": (-14, -4, "right"),
-               "трубный манипулятор и ключи": (0, -30, "center"), "энергетика, гидравлика, системы управления": (-12, 2, "right"),
-               "оборудование крепления и заканчивания": (0, -18, "center")}
+             "оборудование крепления и заканчивания": "оборудование крепления",
+             "насосы и циркуляционная система": "насосы, циркуляция", "лебёдка и талевая система": "лебёдка"}
+    # Подписи в свободных местах; там, где круги стоят тесно, — с выноской к своему кругу
+    place = {"насосы и циркуляционная система": (3.5, 0, "left", False),
+             "энергетика, гидравлика, системы управления": (-2.5, 0.4, "right", False),
+             "лебёдка и талевая система": (0, 2.5, "center", False),
+             "оборудование крепления и заканчивания": (4, -1.8, "left", True),
+             "трубный манипулятор и ключи": (0, 4.9, "center", False)}
     for t in top.itertuples():
-        dx, dy, ha = offsets.get(t.npt_cause, (0, 14, "center"))
+        dx, dy, ha, line = place.get(t.npt_cause, (0, 2.6, "center", False))
         ax.annotate(f"{short.get(t.npt_cause, t.npt_cause)} · {t.expected_h:.0f} ч", (t.probability * 100, t.p50), fontsize=8.5,
-                    xytext=(dx, dy), textcoords="offset points", ha=ha, va="center")
+                    xytext=(t.probability * 100 + dx, t.p50 + dy), textcoords="data", ha=ha, va="center",
+                    arrowprops=dict(arrowstyle="-", color=INK, lw=0.6, shrinkA=2, shrinkB=6) if line else None)
     ax.set_xlabel("вероятность: доля скважин, где причина дала НПВ, %")
     ax.set_ylabel("тяжесть: медиана часов НПВ на скважину, где причина была")
     ax.spines["left"].set_visible(True)
@@ -246,10 +267,14 @@ def weather(ops):
     fig, ax = plt.subplots(figsize=(10, 3.2))
     ax.bar(share.index, share, color=[ACCENT if v >= 8 else GREY for v in share], width=0.7)
     for i, v in share.items():
-        ax.text(i, v + 0.3, f"{v:.0f}", ha="center", fontsize=9)
+        ax.text(i, v + 0.3, _num(v, 1), ha="center", fontsize=9)
+    ax.set_ylim(0, share.max() * 1.15)
     ax.set_xticks(range(1, 13), ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"])
     ax.yaxis.set_visible(False)
-    ax.set_title("Метеопростои приходятся на октябрь — март: до 12% времени, летом около нуля\n", fontsize=12)
+    m_w = m[m.time_class == "weather"]
+    winter = m_w[m_w.month.isin([10, 11, 12, 1, 2, 3])].hours.sum() / m_w.hours.sum() * 100
+    ax.set_title(f"{winter:.0f}% метеопростоев — с октября по март: в {['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][share.idxmax() - 1]} "
+                 f"{_pct(share.max())} времени, летом около нуля\n", fontsize=12)
     ax.text(0, 1.02, "Простой по метеоусловиям, % календарного времени по месяцам, все станки 1992–2016",
             transform=ax.transAxes, fontsize=9, color=WARN)
     return fig
