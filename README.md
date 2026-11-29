@@ -8,7 +8,7 @@
 **Стек:** Python (pandas, NumPy, matplotlib) · DuckDB + SQL · ClickHouse · Yandex DataLens · регулярные выражения · бутстрэп · Jupyter.
 **Автор:** Александр Царегородский, 10 лет в строительстве скважин (наземное бурение).
 
-📓 [Ноутбук с расчётами](notebooks/analysis.ipynb) · 🗃 [SQL-витрины](sql/marts.sql) · 🧭 [Классификатор НПВ](src/volve/npt.py) · 📊 [Дашборд DataLens](#дашборд-datalens-и-clickhouse) · 🟨 [Запросы ClickHouse](clickhouse/02_queries.sql)
+📓 [Ноутбук с расчётами](notebooks/analysis.ipynb) · 🗃 [SQL-витрины](sql/marts.sql) · 🧭 [Классификатор НПВ](src/volve/npt.py) · 📊 [Дашборд DataLens](https://datalens.yandex/zfosar7t9xlci) · 🟨 [Запросы ClickHouse](clickhouse/02_queries.sql)
 
 ## Главное
 
@@ -243,6 +243,8 @@
 ## Дашборд DataLens и ClickHouse
 
 Витрины проекта загружены в ClickHouse, запросы к нему дают таблицы для дашборда в Yandex DataLens.
+
+Открыть дашборд: [datalens.yandex/zfosar7t9xlci](https://datalens.yandex/zfosar7t9xlci)
 
 ![Дашборд DataLens: потери времени при бурении Volve](reports/datalens_dashboard.png)
 
